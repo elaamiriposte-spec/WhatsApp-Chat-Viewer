@@ -2,125 +2,147 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WhatsApp Chat Viewer</title>
-    <style>
-        :root { --bg: #e5ddd5; --sent: #dcf8c6; --received: #ffffff; --text: #303030; }
-        body { font-family: sans-serif; background: #ccc; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+    <title>WhatsApp Viewer Pro</title>
+    <style id="main-styles">
+        :root { --bg: #e5ddd5; --bubble: #fff; --sent: #dcf8c6; --text: #000; --header: #fff; --meta: #888; }
+        [data-theme='dark'] { --bg: #0b141a; --bubble: #202c33; --sent: #005c4b; --text: #e9edef; --header: #1f2c33; --meta: #8696a0; }
         
-        #drop-zone { padding: 20px; background: #fff; border-bottom: 2px solid #ddd; text-align: center; }
-        #controls { margin-top: 10px; display: none; }
-        #searchBar { width: 50%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; }
-        mark { background-color: yellow; color: black; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; transition: background 0.3s; }
         
-        #chat-container { flex: 1; overflow-y: auto; background: var(--bg); padding: 15px; display: flex; flex-direction: column; gap: 5px; }
-        .message { padding: 8px 12px; border-radius: 8px; max-width: 80%; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.1); transition: opacity 0.2s; }
-        .received { align-self: flex-start; background: var(--received); }
+        #chat-title { text-align: center; font-size: 1.5rem; margin: 15px 0; font-weight: bold; }
+        
+        #toolbar { position: sticky; top: 0; background: var(--header); padding: 15px; border-bottom: 1px solid #ccc; z-index: 100; display: none; justify-content: center; flex-wrap: wrap; gap: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #chat-container { padding: 20px; display: flex; flex-direction: column; gap: 10px; max-width: 800px; margin: auto; }
+        
+        .message { padding: 8px 12px; border-radius: 8px; max-width: 70%; position: relative; background: var(--bubble); box-shadow: 0 1px 1px rgba(0,0,0,0.1); }
         .sent { align-self: flex-end; background: var(--sent); }
+        .received { align-self: flex-start; }
+        .msg-meta { display: block; font-size: 0.7rem; color: var(--meta); margin-top: 5px; text-align: right; }
         
-        .meta { font-size: 0.7rem; color: #888; margin-bottom: 4px; display: block; }
-        .sender { font-weight: bold; color: #555; }
-        .media { max-width: 100%; border-radius: 5px; margin-top: 5px; display: block; }
-        .system { align-self: center; background: rgba(0,0,0,0.1); padding: 5px 15px; border-radius: 15px; font-size: 0.8rem; margin: 10px 0; }
+        .group-header { text-align: center; background: rgba(0,0,0,0.1); color: var(--text); padding: 5px 15px; border-radius: 15px; font-size: 0.8rem; margin: 10px 0; }
+        
+        #downloadBtn { position: fixed; bottom: 20px; right: 20px; padding: 15px 20px; background: #25d366; color: white; border-radius: 50px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); border: none; font-weight: bold; z-index: 1000; }
+        #themeToggle { cursor: pointer; font-size: 1.5rem; background: none; border: none; }
+        
+        mark { background: #ffd700; color: #000; }
+        input { padding: 8px; border-radius: 5px; border: 1px solid #ccc; }
     </style>
 </head>
 <body>
 
-<div id="drop-zone">
-    <h3>WhatsApp Chat Viewer</h3>
+<div id="drop-zone" style="padding: 40px; text-align: center;">
+    <h1>WhatsApp Chat Viewer</h1>
     <input type="file" id="fileInput" accept=".txt">
-    
-    <div id="controls">
-        <input type="text" id="searchBar" placeholder="Search messages...">
-        <label><input type="checkbox" id="filterToggle" checked> Filter mode</label>
-        <div id="stats" style="margin-top:5px; font-size: 0.8rem; color: #666;"></div>
-        <button id="downloadBtn" style="margin-top:10px; background:#25d366; color:white; border:none; padding:5px 10px; border-radius:5px; cursor:pointer;">Download HTML</button>
-    </div>
 </div>
+
+<div id="chat-title"></div>
+
+<div id="toolbar">
+    <input type="text" id="searchBar" placeholder="Search...">
+    <label><input type="checkbox" id="filterToggle"> Filter</label>
+    <input type="date" id="dateFilter">
+    <label><input type="checkbox" id="groupToggle" checked> Group</label>
+    <button id="themeToggle" title="Toggle Dark Mode">🌙</button>
+    <span id="stats" style="align-self: center; font-size: 0.8rem;"></span>
+</div>
+
+<button id="downloadBtn" style="display:none;">💾 Download</button>
 
 <div id="chat-container"></div>
 
 <script>
-    const fileInput = document.getElementById('fileInput'), chatContainer = document.getElementById('chat-container'),
-          searchBar = document.getElementById('searchBar'), filterToggle = document.getElementById('filterToggle'),
-          stats = document.getElementById('stats'), downloadBtn = document.getElementById('downloadBtn');
+    let chatData = [];
+    const elements = { 
+        container: document.getElementById('chat-container'),
+        toolbar: document.getElementById('toolbar'),
+        chatTitle: document.getElementById('chat-title'),
+        search: document.getElementById('searchBar'),
+        filter: document.getElementById('filterToggle'),
+        date: document.getElementById('dateFilter'),
+        group: document.getElementById('groupToggle'),
+        stats: document.getElementById('stats'),
+        downloadBtn: document.getElementById('downloadBtn')
+    };
 
-    searchBar.addEventListener('input', performSearch);
-    filterToggle.addEventListener('change', performSearch);
+    [elements.search, elements.filter, elements.date, elements.group].forEach(el => el.addEventListener('input', render));
+    
+    document.getElementById('themeToggle').addEventListener('click', function() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+        this.textContent = isDark ? '🌙' : '☀️';
+    });
 
-    function performSearch() {
-        const term = searchBar.value.toLowerCase();
-        const isFilterMode = filterToggle.checked;
-        const messages = document.querySelectorAll('.message');
-        let count = 0;
-
-        messages.forEach(msg => {
-            const textElement = msg.querySelector('.text');
-            const rawText = msg.dataset.originalText || textElement.innerText;
-            if (!msg.dataset.originalText) msg.dataset.originalText = rawText;
-
-            const isMatch = term && rawText.toLowerCase().includes(term);
-
-            if (term) {
-                if (isMatch) {
-                    count++;
-                    msg.style.display = 'block';
-                    const regex = new RegExp(`(${term})`, 'gi');
-                    textElement.innerHTML = rawText.replace(regex, '<mark>$1</mark>');
-                } else {
-                    msg.style.display = isFilterMode ? 'none' : 'block';
-                    textElement.innerHTML = rawText;
-                }
-            } else {
-                msg.style.display = 'block';
-                textElement.innerHTML = rawText;
-            }
-        });
-        stats.textContent = term ? `Found ${count} of ${messages.length} messages` : '';
-    }
-
-    fileInput.addEventListener('change', e => {
+    document.getElementById('fileInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        // Set title to filename (without extension)
+        elements.chatTitle.textContent = file.name.replace(/\.[^/.]+$/, "");
+        
         const reader = new FileReader();
         reader.onload = e => {
             parseChat(e.target.result);
-            document.getElementById('controls').style.display = 'block';
+            elements.toolbar.style.display = 'flex';
+            elements.downloadBtn.style.display = 'block';
+            render();
         };
-        reader.readAsText(e.target.files[0]);
+        reader.readAsText(file);
     });
 
     function parseChat(text) {
-        chatContainer.innerHTML = '';
-        const lines = text.split(/\r?\n/);
-        let currentMessage = null;
-
-        lines.forEach(line => {
-            const match = line.match(/^(\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}) - (.*?): (.*)/);
+        chatData = [];
+        text.split(/\r?\n/).forEach(line => {
+            const match = line.match(/^(\d{2}\/\d{2}\/\d{4}), (\d{2}:\d{2}) - (.*?): (.*)/);
             if (match) {
-                if (currentMessage) renderMessage(currentMessage);
-                currentMessage = { time: match[1], sender: match[2], content: match[3] };
-            } else if (currentMessage) currentMessage.content += '<br>' + line;
-            else if (line.trim()) {
-                const sys = document.createElement('div');
-                sys.className = 'system'; sys.textContent = line;
-                chatContainer.appendChild(sys);
+                // Formatting: DD/MM/YYYY to YYYY-MM-DD
+                const [_, dateRaw, time, sender, content] = match;
+                const [d, m, y] = dateRaw.split('/');
+                const dateStr = `${y}-${m}-${d}`;
+                chatData.push({ dateStr, time, sender, content, fullDate: dateStr });
+            } else if (chatData.length > 0) {
+                chatData[chatData.length - 1].content += '<br>' + line;
             }
         });
-        if (currentMessage) renderMessage(currentMessage);
     }
 
-    function renderMessage(msg) {
-        const div = document.createElement('div');
-        div.className = `message ${msg.sender === 'You' ? 'sent' : 'received'}`;
-        div.innerHTML = `<span class="meta"><span class="sender">${msg.sender}</span> • ${msg.time}</span>
-                         <div class="text">${msg.content}</div>`;
-        chatContainer.appendChild(div);
+    function render() {
+        const fragment = document.createDocumentFragment();
+        const term = elements.search.value.toLowerCase();
+        let lastDate = null, count = 0;
+
+        chatData.forEach(msg => {
+            const matches = msg.content.toLowerCase().includes(term);
+            const dateMatch = !elements.date.value || msg.fullDate === elements.date.value;
+            
+            if ((elements.filter.checked && term && !matches) || !dateMatch) return;
+
+            if (elements.group.checked && msg.dateStr !== lastDate) {
+                const head = document.createElement('div');
+                head.className = 'group-header';
+                head.textContent = msg.dateStr;
+                fragment.appendChild(head);
+                lastDate = msg.dateStr;
+            }
+
+            const div = document.createElement('div');
+            div.className = `message ${msg.sender === 'You' ? 'sent' : 'received'}`;
+            div.innerHTML = `<strong>${msg.sender}</strong><br>
+                             ${matches && term ? msg.content.replace(new RegExp(`(${term})`, 'gi'), '<mark>$1</mark>') : msg.content}
+                             <small class="msg-meta">${msg.dateStr} ${msg.time}</small>`;
+            fragment.appendChild(div);
+            count++;
+        });
+        elements.container.innerHTML = '';
+        elements.container.appendChild(fragment);
+        elements.stats.textContent = `${count} messages`;
     }
 
-    downloadBtn.addEventListener('click', () => {
-        const fullHtml = `<!DOCTYPE html><html><head><style>${document.querySelector('style').innerHTML}</style></head><body>${chatContainer.innerHTML}</body></html>`;
+    elements.downloadBtn.addEventListener('click', () => {
+        const theme = document.documentElement.getAttribute('data-theme') || 'light';
+        const fullHtml = `<!DOCTYPE html><html data-theme="${theme}"><head><style>${document.getElementById('main-styles').innerHTML}</style></head><body><div id="chat-title">${elements.chatTitle.textContent}</div><div id="chat-container">${elements.container.innerHTML}</div></body></html>`;
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([fullHtml], {type: 'text/html'}));
-        a.download = 'chat_export.html';
+        a.download = 'whatsapp_export.html';
         a.click();
     });
 </script>
