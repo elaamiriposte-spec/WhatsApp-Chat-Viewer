@@ -1,0 +1,27 @@
+12/01/2024, 14:30 - Messages to this chat and calls are now secured with end-to-end encryption.
+12/01/2024, 14:32 - John Doe: Hey, are we still meeting today?
+12/01/2024, 14:33 - You: Yeah, at 6pm 👍
+12/01/2024, 14:34 - John Doe: Perfect. I'll bring the documents.
+
+12/01/2024, 14:36 - You: Here's the image from yesterday
+12/01/2024, 14:36 - You: IMG-20240112-WA0001.jpg
+
+12/01/2024, 14:40 - John Doe: Nice shot!
+12/01/2024, 14:41 - John Doe: Check this video
+12/01/2024, 14:41 - John Doe: VID-20240112-WA0002.mp4
+
+12/01/2024, 14:45 - You: 😂😂 that's hilarious
+
+12/01/2024, 14:50 - John Doe: Sending audio
+12/01/2024, 14:50 - John Doe: AUD-20240112-WA0003.opus
+
+12/01/2024, 15:00 - You: Here's a long message that spans
+multiple lines to test whether your parser
+correctly handles multiline messages without breaking.
+
+12/01/2024, 15:10 - Jane Smith: Hey guys, can I join?
+12/01/2024, 15:11 - You: Of course!
+12/01/2024, 15:12 - John Doe: The more the better 😄
+
+12/01/2024, 15:20 - Jane Smith: I'll bring snacks
+12/01/2024, 15:21 - You: Great 🙌

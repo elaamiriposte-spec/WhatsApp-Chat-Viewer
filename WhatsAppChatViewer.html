@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Chat Viewer</title>
+    <style>
+        :root { --bg: #e5ddd5; --sent: #dcf8c6; --received: #ffffff; --text: #303030; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #ccc; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        
+        #drop-zone { padding: 20px; background: #fff; text-align: center; border-bottom: 2px solid #ddd; }
+        #downloadBtn { display: none; padding: 10px 20px; background: #25d366; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        
+        #chat-container { flex: 1; overflow-y: auto; background: var(--bg); padding: 15px; display: flex; flex-direction: column; gap: 5px; }
+        .message { padding: 8px 12px; border-radius: 8px; max-width: 80%; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.1); }
+        .received { align-self: flex-start; background: var(--received); }
+        .sent { align-self: flex-end; background: var(--sent); }
+        
+        .meta { font-size: 0.7rem; color: #888; margin-bottom: 4px; display: block; }
+        .sender { font-weight: bold; color: #555; }
+        .media { max-width: 100%; border-radius: 5px; margin-top: 5px; display: block; }
+        .system { align-self: center; background: rgba(0,0,0,0.1); padding: 5px 15px; border-radius: 15px; font-size: 0.8rem; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div id="drop-zone">
+    <h3>WhatsApp Chat Viewer</h3>
+    <input type="file" id="fileInput" accept=".txt">
+    <br>
+    <button id="downloadBtn">Download Rendered HTML</button>
+</div>
+
+<div id="chat-container"></div>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const chatContainer = document.getElementById('chat-container');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    fileInput.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => parseChat(e.target.result);
+        reader.readAsText(file);
+    });
+
+    function parseChat(text) {
+        chatContainer.innerHTML = '';
+        const lines = text.split(/\r?\n/);
+        let currentMessage = null;
+
+        lines.forEach(line => {
+            // Matches: 12/01/2024, 14:32 - Name: Message
+            const match = line.match(/^(\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}) - (.*?): (.*)/);
+
+            if (match) {
+                if (currentMessage) renderMessage(currentMessage);
+                currentMessage = { time: match[1], sender: match[2], content: match[3] };
+            } else if (currentMessage) {
+                currentMessage.content += '<br>' + line;
+            } else if (line.trim()) {
+                const sys = document.createElement('div');
+                sys.className = 'system';
+                sys.textContent = line;
+                chatContainer.appendChild(sys);
+            }
+        });
+        if (currentMessage) renderMessage(currentMessage);
+        downloadBtn.style.display = 'inline-block';
+    }
+
+    function renderMessage(msg) {
+        const div = document.createElement('div');
+        const isSent = msg.sender === 'You';
+        div.className = `message ${isSent ? 'sent' : 'received'}`;
+        div.innerHTML = `<span class="meta"><span class="sender">${msg.sender}</span> • ${msg.time}</span>
+                         <div class="text">${formatContent(msg.content)}</div>`;
+        chatContainer.appendChild(div);
+    }
+
+    function formatContent(content) {
+        // Simple regex to detect common media filenames
+        const mediaPattern = /(IMG-\d{8}-WA\d{4}\.(jpg|jpeg|png|gif)|VID-\d{8}-WA\d{4}\.mp4|.*\.opus)/i;
+        if (mediaPattern.test(content)) {
+            const filename = content.match(mediaPattern)[0];
+            if (filename.match(/\.(jpg|jpeg|png|gif)$/i)) return `<img src="${filename}" class="media" onerror="this.style.display='none'; this.nextSibling.textContent='Missing: ${filename}'"><span></span>`;
+            if (filename.match(/\.mp4$/i)) return `<video controls src="${filename}" class="media" onerror="this.style.display='none'; this.nextSibling.textContent='Missing: ${filename}'"></video><span></span>`;
+            if (filename.match(/\.opus$/i)) return `<audio controls src="${filename}" class="media" onerror="this.style.display='none'; this.nextSibling.textContent='Missing: ${filename}'"></audio><span></span>`;
+        }
+        return content;
+    }
+
+    // Download functionality
+    downloadBtn.addEventListener('click', () => {
+        const styles = document.querySelector('style').outerHTML;
+        const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">${styles}</head><body style="background: #e5ddd5; padding: 20px;"><div style="display:flex; flex-direction:column; gap:5px;">${chatContainer.innerHTML}</div></body></html>`;
+        
+        const blob = new Blob([fullHtml], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'chat_export.html';
+        a.click();
+    });
+</script>
+</body>
+</html>
